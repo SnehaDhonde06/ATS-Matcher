@@ -7,6 +7,17 @@ from nltk.corpus import stopwords
 from nltk.stem import WordNetLemmatizer
 from flask import *
 
+from google import genai
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+model = "gemini-3.5-flash-lite"
+
+resume_context = ""
+jd_context = ""
+
 wnl = WordNetLemmatizer()
 tv = TfidfVectorizer()   #value decrease krta hai
 
@@ -52,6 +63,39 @@ def home():
     
     else:
         return render_template("home.html")
+
+
+@app.route("/chat", methods=["POST"])
+def chatbot():
+    try:
+        user_message = request.json.get("message")
+
+        prompt = f"""
+        You are an AI Resume Assistant.
+
+        Resume:
+        {resume_context[:12000]}
+
+        Job Description:
+        {jd_context[:12000]}
+
+        User Question:
+        {user_message}
+
+        Answer clearly and professionally.
+        Help the user improve their resume according to the job description.
+        """
+
+        response = client.models.generate_content(
+            model=model,
+            contents=prompt
+        )
+
+        return jsonify({"reply": response.text})
+
+    except Exception as e:
+        return jsonify({"reply": str(e)}), 500
+
 
 if __name__ == "__main__":
     app.run(debug=True,use_reloader=True)        
